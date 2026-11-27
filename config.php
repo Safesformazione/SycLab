@@ -46,8 +46,6 @@ $config = [
         'url'      => $env('SYCLAB_URL', 'https://www.example.it'),
         'timezone' => 'Europe/Rome',
         'locale'   => 'it_IT',
-        // Registrazione libera di nuovi account (metti false dopo aver creato i tuoi).
-        'registration_open' => true,
         // Mostra il pulsante "Carica dati demo" nella dashboard (seed_demo.php).
         // IMPORTANTE: metti false in produzione con clienti reali.
         'demo_enabled'      => true,
@@ -83,6 +81,11 @@ $config = [
         'password_min_len'  => 10,
         'max_failed_logins' => 5,             // tentativi prima del blocco temporaneo
         'lockout_minutes'   => 15,
+        // Codice richiesto UNA SOLA VOLTA da setup.php per creare l'account del
+        // professionista (impedisce a un estraneo di installare al posto tuo).
+        // Scegli una stringa lunga e casuale; l'installazione è bloccata finché
+        // resta il valore di default "CAMBIA_...".
+        'setup_code'        => $env('SYCLAB_SETUP_CODE', 'CAMBIA_CODICE_INSTALLAZIONE'),
         // Token segreto per cron_alerts.php quando è chiamato via HTTP.
         // Genera una stringa lunga e casuale, es.: php -r "echo bin2hex(random_bytes(32));"
         'cron_token'        => $env('SYCLAB_CRON_TOKEN', 'CAMBIA_TOKEN_CRON_LUNGO_E_CASUALE'),
@@ -173,7 +176,7 @@ $config = [
             'revisione_dvr'         => 0,   // nessuna scadenza generale: rielaborazione a seguito di modifiche (art. 29 c.3)
             'nomina'                => 0,   // le nomine non scadono di norma
         ],
-        // Soglie del semaforo scadenzario (giorni); sovrascrivibili per azienda
+        // Soglie del semaforo scadenzario (giorni); sovrascrivibili per cliente
         // da notification_settings.warning_days.
         'warning_days_default' => 60,
         'urgent_days'          => 30,
