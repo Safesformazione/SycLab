@@ -1,0 +1,19 @@
+# Segreti e configurazione locale
+config.local.php
+.env
+
+# Dati runtime (mai in Git)
+uploads/*
+!uploads/.htaccess
+!uploads/index.html
+!uploads/.gitkeep
+storage/logs/*
+storage/sessions/*
+!storage/logs/.gitkeep
+!storage/sessions/.gitkeep
+!storage/logs/index.html
+!storage/sessions/index.html
+
+# Varie
+*.log
+.DS_Store

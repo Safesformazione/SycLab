@@ -1,0 +1,110 @@
+# ============================================================================
+#  SycLab — .htaccess di sicurezza (Apache 2.4, hosting condiviso Aruba Linux)
+#  Ogni blocco è racchiuso in <IfModule> così un modulo mancante non genera 500.
+# ============================================================================
+
+# --- Base -------------------------------------------------------------------
+Options -Indexes -MultiViews
+DirectoryIndex index.php index.html
+AddDefaultCharset UTF-8
+
+# --- Forza HTTPS (non su localhost; rispetta i proxy con X-Forwarded-Proto) ---
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    RewriteCond %{HTTPS} !=on
+    RewriteCond %{HTTP:X-Forwarded-Proto} !https [NC]
+    RewriteCond %{HTTP_HOST} !^(localhost|127\.0\.0\.1)(:\d+)?$ [NC]
+    RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+    # Metodi HTTP inutili/pericolosi
+    RewriteCond %{REQUEST_METHOD} ^(TRACE|TRACK|DEBUG) [NC]
+    RewriteRule ^ - [F,L]
+
+    # Cartelle interne: mai raggiungibili via URL (difesa in profondità: ognuna
+    # ha anche un proprio .htaccess "Require all denied").
+    # I file caricati si scaricano SOLO tramite download.php (con controllo accessi).
+    RewriteRule ^(includes|storage|uploads|database|cli|tests|vendor)(/|$) - [F,L]
+</IfModule>
+
+# --- File sensibili: accesso negato ----------------------------------------
+# Dotfile (.git, .env, .htaccess, .user.ini ...)
+<FilesMatch "^\.">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
+# Configurazione, dump SQL, log, backup, sorgenti di servizio
+<FilesMatch "(^config(\.local)?\.php$|\.(sql|log|ini|bak|old|orig|swp|sh|md|lock|dist|inc|tpl)$|~$)">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
+# --- Header di sicurezza -----------------------------------------------------
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+    Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+    Header always set Cross-Origin-Opener-Policy "same-origin"
+    Header always set Strict-Transport-Security "max-age=15552000" "expr=%{HTTPS} == 'on'"
+    Header unset X-Powered-By
+
+    # Content-Security-Policy
+    # NOTA: Tailwind CDN (Play) inietta stili inline e Alpine.js (build standard)
+    # valuta le espressioni con new Function(): per questo servono 'unsafe-inline'
+    # e 'unsafe-eval' in script-src. Contromisure: nessun contenuto di terze parti
+    # oltre ai tre CDN elencati, output sempre escapato lato PHP, form-action/
+    # base-uri/frame-ancestors/object-src bloccati. Per irrigidire in futuro:
+    # compilare Tailwind in un CSS statico e usare la build "CSP" di Alpine.
+    Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.tailwindcss.com https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
+</IfModule>
+
+# --- Sessioni / PHP (solo se PHP gira come modulo Apache) ---------------------
+# Con PHP in FastCGI/CGI (caso tipico Aruba) queste direttive vengono ignorate:
+# vale .user.ini. Se dopo l'upload ottieni un 500, commenta questo blocco.
+<IfModule mod_php.c>
+    php_flag  display_errors         Off
+    php_flag  log_errors             On
+    php_flag  session.cookie_httponly On
+    php_flag  session.use_strict_mode On
+    php_value session.cookie_samesite Lax
+    php_value upload_max_filesize    14M
+    php_value post_max_size          60M
+    php_value max_execution_time     120
+</IfModule>
+<IfModule mod_php8.c>
+    php_flag  display_errors         Off
+    php_flag  log_errors             On
+    php_flag  session.cookie_httponly On
+    php_flag  session.use_strict_mode On
+    php_value session.cookie_samesite Lax
+    php_value upload_max_filesize    14M
+    php_value post_max_size          60M
+    php_value max_execution_time     120
+</IfModule>
+
+# --- Prestazioni: compressione e cache degli asset statici -------------------
+<IfModule mod_deflate.c>
+    AddOutputFilterByType DEFLATE text/html text/css text/plain application/javascript application/json image/svg+xml
+</IfModule>
+<IfModule mod_expires.c>
+    ExpiresActive On
+    ExpiresByType text/css               "access plus 1 day"
+    ExpiresByType application/javascript "access plus 1 day"
+    ExpiresByType image/svg+xml          "access plus 7 days"
+    ExpiresByType image/png              "access plus 7 days"
+    ExpiresByType image/x-icon           "access plus 7 days"
+    # Le pagine PHP sono dinamiche: nessuna cache
+    ExpiresByType text/html              "access plus 0 seconds"
+</IfModule>
