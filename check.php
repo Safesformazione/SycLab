@@ -90,6 +90,8 @@ if (!$phpOk) {
             array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION)
         );
         ck_ok('Connessione al database', true, 'MySQL ' . $pdo->query('SELECT VERSION()')->fetchColumn());
+        ck_ok('Database usato dal sito', true, 'host=' . $db['host'] . ' · nome=' . $db['name'] . ' · utente=' . $db['user']
+            . ' · DATABASE() = ' . $pdo->query('SELECT DATABASE()')->fetchColumn());
         $need = array('users', 'clients', 'documents', 'non_conformities', 'deadlines', 'notification_settings', 'notification_log');
         $have = array();
         foreach ($pdo->query('SHOW TABLES')->fetchAll(PDO::FETCH_NUM) as $r) {
@@ -98,7 +100,14 @@ if (!$phpOk) {
         $missing = array_diff($need, $have);
         ck_ok('Tabelle SycLab', !$missing, $missing ? 'mancano: ' . implode(', ', $missing) . ' → importa database.sql' : 'tutte presenti');
         if (!$missing) {
-            ck_ok('Account creato (setup.php)', (int) $pdo->query('SELECT COUNT(*) FROM users')->fetchColumn() > 0, 'se non c\'è, apri /setup.php');
+            $n = (int) $pdo->query('SELECT COUNT(*) FROM users')->fetchColumn();
+            $mails = array();
+            foreach ($pdo->query('SELECT email FROM users ORDER BY id LIMIT 5')->fetchAll(PDO::FETCH_NUM) as $r) {
+                $parts = explode('@', $r[0]);
+                $mails[] = substr($parts[0], 0, 2) . '***@' . (isset($parts[1]) ? $parts[1] : '');
+            }
+            ck_ok('Utenti nella tabella users', true, $n . ($mails ? ' (' . implode(', ', $mails) . ')' : '')
+                . ($n > 0 ? ' → il sito mostra il login, non l\'installazione' : ' → il sito dovrebbe mostrare /setup.php'));
         }
     } catch (Exception $ex) {
         ck_ok('Connessione al database', false, $ex->getMessage() . ' — controlla host, nome, utente e password in config.php');
